@@ -18,6 +18,7 @@ export async function getGeolocalizacao() {
         document.getElementById("field-endereco").value = `${rua}, ${num}`;
         document.getElementById("field-bairro").value = bairro;
         document.getElementById("field-cidade-uf").value = `${cidade} - ${estado}`;
+        ["field-endereco", "field-bairro", "field-cidade-uf"].forEach(id => document.getElementById(id).dispatchEvent(new Event("input", { bubbles: true })));
         toast("Localização preenchida!");
       }
     } catch { toast("Erro ao identificar endereço."); }

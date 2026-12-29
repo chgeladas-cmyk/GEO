@@ -1,6 +1,7 @@
 // Controlador da tela Supervisor / Book O.S. Consome os serviços; não contém regra de negócio.
 import { initAuthUI } from "./auth-guard.js";
 import * as S from "./supervisorService.js";
+import { aguardarGravacoes } from "./db.js";
 import { STATUS_POSTE, STATUS_OS, LIMITES, toNum, totalMaterial, valorTotalMateriais, validarOS } from "./supervisorValidationService.js";
 import { fmtDataHora, fmtNum, fmtBRL, EVIDENCIA_AUSENTE } from "./bookService.js";
 import { gerarBookExcel, gerarBookPDF } from "./bookExportService.js";
@@ -12,8 +13,16 @@ const SEL_KEY = "geo_book_sel_v1";
 let user = null, selId = null;
 
 const atual = () => S.obterOS(selId);
-function agirSeguro(fn) {
-    try { fn(); } catch (e) { alert(e.message || String(e)); }
+async function agirSeguro(fn) {
+    try { await fn(); } catch (e) { alert(e.message || String(e)); }
+    setTimeout(renderQuandoLivre, 0); // espera o foco chegar no próximo campo
+}
+
+// Redesenhar com um campo em uso fecha o teclado; nesse caso fica para depois.
+let renderPendente = false;
+const digitando = () => Boolean(document.activeElement?.matches("#os-root input:not([type=checkbox]), #os-root textarea"));
+function renderQuandoLivre() {
+    if (digitando()) { renderPendente = true; return; }
     render();
 }
 
@@ -115,21 +124,25 @@ function renderDecisao(os) {
 }
 
 function renderAuditoria(os) {
-    const l = [...os.auditoria].reverse().map((a) => `<li>${fmtDataHora(a.em)} — <b>${esc(a.por)}</b>: ${esc(a.acao)}${a.de || a.para ? ` (${esc(a.de)} → ${esc(a.para)})` : ""}${a.obs ? ` — ${esc(a.obs)}` : ""}</li>`).join("");
+    const l = [...os.auditoria].reverse().map((a) => `<li>${fmtDataHora(a.em)} — <b>${esc(a.por)}</b>${a.perfil ? ` (${esc(a.perfil)})` : ""}: ${esc(a.acao)}${a.de || a.para ? ` (${esc(a.de)} → ${esc(a.para)})` : ""}${a.obs ? ` — ${esc(a.obs)}` : ""}</li>`).join("");
     return `<div class="card"><h2 class="font-bold border-b mb-3 pb-1 uppercase text-sm tracking-wider">Auditoria</h2>
     <p class="text-xs text-gray-500 mb-2">Criada por ${esc(os.criadoPorNome)} em ${fmtDataHora(os.criadoEm)} · última alteração por ${esc(os.atualizadoPor)} em ${fmtDataHora(os.atualizadoEm)}</p>
     <ul class="text-xs space-y-1">${l}</ul></div>`;
 }
 
 function render() {
+    renderPendente = false;
+    // O que foi digitado na decisão e ainda não aplicado sobrevive ao redesenho (mesma O.S.).
+    const rascunho = [...document.querySelectorAll('#os-root [id^="dec-"]')].map((el) => [el.id, el.value, el.defaultValue]);
+    const osAnterior = document.getElementById("os-root").dataset.os;
     const lista = S.listarOS(), sel = document.getElementById("os-select"), root = document.getElementById("os-root");
     if (!lista.find((o) => o.id === selId)) selId = lista.length ? lista[lista.length - 1].id : null;
-    sel.innerHTML = lista.length ? lista.map((o) => `<option value="${o.id}" ${o.id === selId ? "selected" : ""}>${esc(o.ident.os || "(sem nº)")} — ${esc(o.ident.task || "sem task")} — ${esc(o.decisao.status)}</option>`).join("") : `<option>Nenhuma O.S.</option>`;
+    sel.innerHTML = lista.length ? lista.map((o) => `<option value="${o.id}" ${o.id === selId ? "selected" : ""}>${esc(o.ident.os || "(sem nº)")} — ${esc(o.ident.task || "sem task")} — ${esc(o.cancelada ? "CANCELADA" : o.decisao.status)}</option>`).join("") : `<option>Nenhuma O.S.</option>`;
     if (selId) try { localStorage.setItem(SEL_KEY, selId); } catch { /* sem armazenamento */ }
     const os = atual();
     if (!os) { root.innerHTML = `<div class="card text-gray-600 text-sm">Crie uma O.S. a partir do RDO atual (preenchido na tela Carimbo) ou em branco.</div>`; return; }
     const v = validarOS(os), travada = S.osTravada(os), D = travada ? "disabled" : "";
-    root.innerHTML = (travada ? `<div class="card bg-amber-50 border border-amber-300 text-sm">🔒 O.S. <b>${esc(os.decisao.status)}</b>: campos bloqueados. Para editar, aplique a decisão "EM CONFERÊNCIA" (reabrir).</div>` : "")
+    root.innerHTML = (os.cancelada ? `<div class="card bg-red-50 border border-red-300 text-sm">🚫 O.S. <b>CANCELADA</b> por ${esc(os.cancelada.por)}: ${esc(os.cancelada.justificativa)}. Para reativar, aplique a decisão "EM CONFERÊNCIA".</div>` : travada ? `<div class="card bg-amber-50 border border-amber-300 text-sm">🔒 O.S. <b>${esc(os.decisao.status)}</b>: campos bloqueados. Para editar, aplique a decisão "EM CONFERÊNCIA" (reabrir).</div>` : "")
         + renderResumo(os, v) + renderIdent(os, D) + renderPostes(os, v, D) + renderMateriais(os, D)
         + `<div class="card"><h2 class="font-bold border-b mb-3 pb-1 uppercase text-sm tracking-wider">Evidências</h2><p class="text-sm text-gray-600">${EVIDENCIA_AUSENTE} O sistema atual não possui armazenamento de fotos; a estrutura (O.S., poste, atividade, data, responsável) está reservada no registro da O.S.</p></div>`
         + renderDecisao(os)
@@ -138,11 +151,25 @@ function render() {
             <button data-act="pdf" class="bg-purple-600 text-white px-4 py-2 rounded font-bold text-sm">GERAR BOOK PDF</button></div>
             <p class="text-xs text-gray-400 mt-2">PDF: no diálogo de impressão escolha "Salvar como PDF".${os.decisao.status === "EM CONFERÊNCIA" || os.decisao.status === "DEVOLVIDA PARA CAMPO" ? " Esta O.S. ainda não está aprovada: o Book sai com o status atual." : ""}</p></div>`
         + renderAuditoria(os);
+    if (osAnterior === os.id) for (const [id, valor, padrao] of rascunho) {
+        const el = document.getElementById(id);
+        if (el && id !== "dec-status" && valor !== padrao) el.value = valor;
+    }
+    root.dataset.os = os.id;
 }
 
 function setPath(obj, path, val) { const k = path.split("."); let o = obj; while (k.length > 1) o = o[k.shift()]; o[k[0]] = val; }
 
 function bind() {
+    window.addEventListener("geo:dados", renderQuandoLivre);
+    document.getElementById("backup-file").addEventListener("change", async (e) => {
+        const arquivo = e.target.files[0];
+        if (!arquivo) return;
+        const texto = await arquivo.text();
+        e.target.value = "";
+        agirSeguro(async () => { const r = await S.importarBackup(texto); toast(`Backup restaurado: ${r.novas} nova(s), ${r.atualizadas} atualizada(s).`); });
+    });
+    document.addEventListener("focusout", () => setTimeout(() => { if (renderPendente && !digitando()) render(); }, 250));
     document.getElementById("os-select").addEventListener("change", (e) => { selId = e.target.value; render(); });
 
     document.addEventListener("change", (e) => {
@@ -160,9 +187,28 @@ function bind() {
     document.addEventListener("click", async (e) => {
         const b = e.target.closest("[data-act]"); if (!b) return;
         const a = b.dataset.act;
-        if (a === "new-rdo") return agirSeguro(() => { selId = S.criarOS({ doRdo: true }).id; });
-        if (a === "new-blank") return agirSeguro(() => { selId = S.criarOS().id; });
-        if (a === "del-os") { if (atual() && confirm("Excluir esta O.S. deste aparelho?")) agirSeguro(() => S.excluirOS(selId)); return; }
+        // Exportações e decisão precisam enxergar o que ainda está sendo gravado.
+        if (["backup", "xlsx", "pdf", "decidir"].includes(a)) {
+            const decisao = a === "decidir" ? Object.fromEntries([...document.querySelectorAll('#os-root [id^="dec-"]')].map((el) => [el.id, el.value])) : null;
+            await aguardarGravacoes();
+            if (decisao) for (const [id, valor] of Object.entries(decisao)) document.getElementById(id).value = valor;
+        }
+        if (a === "backup") {
+            const url = URL.createObjectURL(new Blob([S.exportarBackup()], { type: "application/json" }));
+            const link = Object.assign(document.createElement("a"), { href: url, download: `geo-os-backup-${new Date().toLocaleDateString("sv-SE")}.json` });
+            document.body.appendChild(link); link.click(); link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+            return;
+        }
+        if (a === "restaurar") return document.getElementById("backup-file").click();
+        if (a === "new-rdo") return agirSeguro(async () => { selId = (await S.criarOS({ doRdo: true })).id; });
+        if (a === "new-blank") return agirSeguro(async () => { selId = (await S.criarOS()).id; });
+        if (a === "del-os") {
+            if (!atual()) return;
+            const motivo = prompt("Motivo do cancelamento desta O.S.:");
+            if (motivo !== null) agirSeguro(() => S.cancelarOS(selId, motivo));
+            return;
+        }
         if (a === "add-poste") return agirSeguro(() => S.adicionarPoste(selId));
         if (a === "del-poste") { if (confirm("Remover este poste da O.S.?")) agirSeguro(() => S.removerPoste(selId, b.dataset.id)); return; }
         if (a === "add-mat") return agirSeguro(() => S.adicionarMaterial(selId));
@@ -170,7 +216,7 @@ function bind() {
         if (a === "add-poste-gps" || a === "gps-poste") {
             try {
                 const g = await capturarGPS();
-                if (a === "add-poste-gps") S.adicionarPoste(selId, g); else S.atualizarPoste(selId, b.dataset.id, g);
+                if (a === "add-poste-gps") await S.adicionarPoste(selId, g); else await S.atualizarPoste(selId, b.dataset.id, g);
                 toast(`GPS capturado (precisão ${g.precisao.toFixed(1)} m).`);
             } catch (err) { alert(err.message); }
             return render();
@@ -178,13 +224,13 @@ function bind() {
         if (a === "decidir") {
             const val = (id) => document.getElementById(id).value;
             try {
-                S.decidir(selId, val("dec-status"), { justificativa: val("dec-just"), pendencias: val("dec-pend"), re: val("dec-re"), validacao: val("dec-val") });
+                await S.decidir(selId, val("dec-status"), { justificativa: val("dec-just"), pendencias: val("dec-pend"), re: val("dec-re"), validacao: val("dec-val") });
                 toast("Decisão registrada.");
             } catch (err) { alert(err.message); return; } // em erro não redesenha: preserva o que o supervisor digitou
             return render();
         }
-        if (a === "xlsx") { try { await gerarBookExcel(atual()); toast("Book Excel gerado."); } catch (err) { alert(err.message); } return; }
-        if (a === "pdf") { try { gerarBookPDF(atual(), user.name || user.username); } catch (err) { alert(err.message); } }
+        if (a === "xlsx") { try { await gerarBookExcel(atual()); await S.registrarEvento(selId, "BOOK EXCEL GERADO"); render(); toast("Book Excel gerado."); } catch (err) { alert(err.message); } return; }
+        if (a === "pdf") { try { gerarBookPDF(atual(), user.name || user.username); await S.registrarEvento(selId, "BOOK PDF SOLICITADO"); render(); } catch (err) { alert(err.message); } }
     });
 }
 

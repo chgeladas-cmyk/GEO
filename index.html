@@ -41,6 +41,7 @@
                 <a id="auth-users-link" href="./usuarios.html" class="hidden bg-amber-500 text-white px-3 py-2 rounded shadow font-bold text-sm">👥 Usuários</a>
                 <a href="./supervisor.html" data-permission="ordens" class="hidden bg-indigo-600 text-white px-3 py-2 rounded shadow font-bold text-sm">📋 Supervisor / Book O.S.</a>
                 <button data-action="new-rdo" class="bg-gray-600 text-white px-3 py-2 rounded shadow font-bold text-sm">🆕 Novo RDO</button>
+                <button data-action="arquivo-abrir" class="bg-gray-100 text-gray-700 border px-3 py-2 rounded shadow font-bold text-sm">🗂 RDOs anteriores</button>
                 <button data-action="logout" class="bg-red-600 text-white px-3 py-2 rounded shadow font-bold text-sm">Sair</button>
             </div>
         </header>
@@ -144,6 +145,16 @@
         <footer class="text-center text-gray-400 text-sm mt-8 pb-10">
             Equipe L - Carimbo Digital
         </footer>
+    </div>
+
+    <div id="arquivo-modal" class="fixed inset-0 bg-black bg-opacity-60 hidden z-50 p-4 overflow-y-auto">
+        <div class="bg-white rounded-xl w-full max-w-md mx-auto p-4">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="font-bold text-gray-800">RDOs anteriores</h3>
+                <button data-action="arquivo-fechar" class="border rounded px-3 py-1 text-sm">Fechar</button>
+            </div>
+            <div id="arquivo-lista"></div>
+        </div>
     </div>
 
     <!-- Modal Mais Usados -->

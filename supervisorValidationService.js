@@ -13,6 +13,12 @@ export function toNum(v) {
     return s.includes(",") ? Number(s.replace(/\./g, "").replace(",", ".")) : Number(s);
 }
 
+// Quantidade e preço: "1.500" é mil e quinhentos. Não usar em coordenadas.
+export function toNumBR(v) {
+    const s = typeof v === "string" ? v.trim() : "";
+    return /^[1-9]\d{0,2}(\.\d{3})+$/.test(s) ? Number(s.replace(/\./g, "")) : toNum(v);
+}
+
 export function coordValida(lat, lon) {
     const a = toNum(lat), b = toNum(lon);
     return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180 && !(a === 0 && b === 0);
@@ -41,7 +47,7 @@ export function calcularRota(postes) {
 }
 
 export function totalMaterial(m) {
-    const q = toNum(m.qtd), p = toNum(m.preco);
+    const q = toNumBR(m.qtd), p = toNumBR(m.preco);
     return Number.isFinite(q) && Number.isFinite(p) ? Number((q * p).toFixed(6)) : null;
 }
 
@@ -72,7 +78,7 @@ export function validarOS(os) {
 
     materiais.forEach((m, i) => {
         const n = String(m.codigo || m.descricao || `item ${i + 1}`).trim();
-        const q = toNum(m.qtd), pr = toNum(m.preco);
+        const q = toNumBR(m.qtd), pr = toNumBR(m.preco);
         if (!vazio(m.qtd) && (!Number.isFinite(q) || q < 0)) obrigatorios.push(`Material ${n}: quantidade inválida.`);
         if (!vazio(m.preco) && (!Number.isFinite(pr) || pr < 0)) obrigatorios.push(`Material ${n}: preço inválido.`);
         if (vazio(m.qtd)) alertas.push(`Material ${n} sem quantidade.`);

@@ -1,10 +1,13 @@
 import { state, migrateData, DATA_VERSION } from "./state.js";
+import { defaultData } from "./default-data.js";
+import { ler, alterar } from "./db.js";
 
 const KEYS = Object.freeze({
   data: "carimbo_data_store",
   version: "carimbo_data_version",
   tecnicos: "tecnicos_padrao",
-  draft: "carimbo_rascunho_v1"
+  draft: "carimbo_rascunho_v1",
+  arquivo: "carimbo_rdo_arquivo_v1"
 });
 
 function readJSON(key, fallback = null) {
@@ -32,6 +35,9 @@ export function getDataStore() {
 }
 
 export function saveData() {
+    // Guarda à parte o que não é de fábrica, para não perder numa atualização das listas.
+    const fora = (tipo) => state.dataStore[tipo].filter((item) => !defaultData[tipo].includes(item));
+    state.dataStore.custom = { activities: fora("activities"), materials: fora("materials") };
   return writeJSON(KEYS.data, state.dataStore);
 }
 
@@ -97,6 +103,37 @@ export function clearDraft() {
     console.warn(`[GEO] Falha ao limpar rascunho:`, error);
     return false;
   }
+}
+
+// Data de hoje no fuso do aparelho (toISOString usa UTC e vira o dia às 21h no Brasil).
+export function hojeLocal() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+export function listarArquivados() {
+    return ler(KEYS.arquivo);
+}
+
+// Guarda o RDO no arquivo. O mesmo uid não duplica; a versão anterior fica em "versoes".
+// Só retorna true depois de a gravação ser confirmada.
+export async function arquivarRdo(rdo) {
+    const conteudo = (r) => JSON.stringify([r.fields, r.checkedActivities, r.checkedMaterials, r.details]);
+    try {
+        await alterar(KEYS.arquivo, (lista) => {
+            const i = lista.findIndex((r) => r.uid === rdo.uid);
+            const novo = { ...rdo, arquivadoEm: new Date().toISOString() };
+            if (i < 0) { lista.push(novo); return; }
+            const { versoes = [], ...anterior } = lista[i];
+            novo.versoes = conteudo(anterior) === conteudo(rdo) ? versoes : [...versoes, anterior];
+            lista[i] = novo;
+        });
+        return true;
+    } catch (error) {
+        console.error("[GEO] Falha ao arquivar RDO:", error);
+        return false;
+    }
 }
 
 export { KEYS };

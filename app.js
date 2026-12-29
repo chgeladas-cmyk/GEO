@@ -1,5 +1,5 @@
 import { state } from "./state.js";
-import { initStorage, saveData, getTecnicosPadrao, setTecnicosPadrao } from "./storage.js";
+import { hojeLocal, initStorage, saveData, getTecnicosPadrao, setTecnicosPadrao } from "./storage.js";
 import { getGeolocalizacao } from "./geolocation.js";
 import { setupActiveFieldTracking, toggleVoice } from "./voice.js";
 import { renderList, addItem, removeItem, openMaisUsados, closeMaisUsados, filtrarModalMateriais } from "./ui.js";
@@ -9,7 +9,7 @@ import { copyToClipboard } from "./clipboard.js";
 import { initAuthUI } from "./auth-guard.js";
 import { claimPersonalAccount, setOwnPassword } from "./authLocalService.js";
 import { setupConnectionIndicator } from "./connection.js";
-import { restoreDraftToForm, setupDraftAutosave, startNewRdo } from "./draft.js";
+import { restoreDraftToForm, setupDraftAutosave, startNewRdo, abrirArquivo, fecharArquivo, reabrirRdo } from "./draft.js";
 
 window.GEO = window.GEO || {};
 
@@ -49,6 +49,9 @@ function bindStaticEvents() {
             if (cb) cb.checked = true;
         }
         else if (action === "new-rdo") startNewRdo();
+        else if (action === "arquivo-abrir") abrirArquivo();
+        else if (action === "arquivo-fechar") fecharArquivo();
+        else if (action === "reabrir-rdo") reabrirRdo(target.dataset.uid).then(ok => { if (ok) { fecharArquivo(); showToast("📂 RDO reaberto."); } });
     });
 
     document.addEventListener("input", (event) => {
@@ -83,7 +86,7 @@ function setupClaimAccountPrompt(user) {
 
     if (isReset) {
         title.textContent = "Defina sua nova senha";
-        desc.textContent = "Sua senha foi resetada pelo administrador. Defina uma senha nova para continuar.";
+        desc.textContent = "Por segurança, a senha atual precisa ser trocada. Defina uma senha nova para continuar.";
         usernameField.classList.add("hidden");
         nameField.classList.add("hidden");
         usernameInput.required = false;
@@ -135,7 +138,7 @@ function init() {
     const tecInput = document.getElementById("field-tecnicos");
     if (tecInput) tecInput.value = getTecnicosPadrao();
     const dateInput = document.getElementById("current-date");
-    if (dateInput) dateInput.value = new Date().toISOString().split("T")[0];
+    if (dateInput) dateInput.value = hojeLocal();
     bindStaticEvents();
     renderList("activity");
     renderList("material");

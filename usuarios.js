@@ -1,4 +1,4 @@
-// Usuários iniciais do GEO. Senha inicial: ADMIN=270889, SUPERVISOR/TECNICO=1234.
+// Usuários iniciais do GEO. Senha inicial: ADMIN=definir no primeiro acesso, SUPERVISOR/TECNICO=1234.
 // Após o primeiro acesso, cada usuário deve trocar a própria senha em "Usuários".
 window.GEO_DEFAULT_USERS = [
     {

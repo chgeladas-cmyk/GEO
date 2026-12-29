@@ -39,6 +39,10 @@ export function migrateData(savedVersion, savedData) {
     // As listas antigas salvas no aparelho não são preservadas.
     state.dataStore.activities = [...defaultData.activities];
     state.dataStore.materials = [...defaultData.materials];
+    for (const tipo of ["activities", "materials"]) {
+      const extras = savedData?.custom?.[tipo] || [];
+      state.dataStore[tipo].push(...extras.filter((item) => !state.dataStore[tipo].includes(item)));
+    }
   }
 
   if (!state.dataStore.activityDetails) state.dataStore.activityDetails = {};

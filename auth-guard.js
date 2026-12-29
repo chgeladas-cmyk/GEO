@@ -3,6 +3,11 @@ import { requireAuth, getCurrentUser, logout, hasPermission } from "./authLocalS
 export function initAuthUI({ permission = null } = {}) {
     const user = requireAuth({ permission });
     if (!user) return null;
+    // Troca de senha pendente: só a tela principal (onde fica o formulário).
+    if (user.needsPasswordReset && permission !== "atividades") {
+        location.replace("./index.html");
+        return null;
+    }
 
     const name = document.getElementById("auth-user-name");
     if (name) name.textContent = `${user.name || user.username} · ${user.profile}`;

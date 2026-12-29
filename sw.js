@@ -1,4 +1,4 @@
-const CACHE_VERSION = "geo-v16-supervisor-book";
+const CACHE_VERSION = "geo-v22-indexeddb";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -12,6 +12,7 @@ const APP_SHELL = [
   "./app.js",
   "./state.js",
   "./storage.js",
+  "./db.js",
   "./ui.js",
   "./geolocation.js",
   "./voice.js",
@@ -30,14 +31,24 @@ const APP_SHELL = [
   "./supervisorValidationService.js",
   "./bookService.js",
   "./bookExportService.js",
-  "./BOOK_SUPERVISOR_CH_TELECOM.xlsx",
   "./manifest.webmanifest"
+];
+
+const LIBS = [
+  "https://cdn.tailwindcss.com",
+  "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"
 ];
 
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(STATIC_CACHE)
-      .then(cache => cache.addAll(APP_SHELL))
+      .then(cache => cache.addAll(APP_SHELL)
+        // Modelo do Book é opcional: se faltar, o resto instala mesmo assim.
+        .then(() => cache.add("./BOOK_SUPERVISOR_CH_TELECOM.xlsx").catch(() => {}))
+        // Uma biblioteca que falhe não impede a instalação.
+        .then(() => Promise.all(LIBS.map(u => fetch(u, { mode: "no-cors" }).then(r => cache.put(u, r)).catch(() => {})))))
       .then(() => self.skipWaiting())
   );
 });

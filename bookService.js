@@ -1,5 +1,5 @@
 // Monta os dados do Book a partir do registro da O.S. Sem DOM, sem armazenamento.
-import { validarOS, valorTotalMateriais, totalMaterial, toNum } from "./supervisorValidationService.js";
+import { validarOS, valorTotalMateriais, totalMaterial, toNum, toNumBR } from "./supervisorValidationService.js";
 
 export const EVIDENCIA_AUSENTE = "Evidência ainda não cadastrada.";
 
@@ -27,7 +27,7 @@ export function montarBook(os) {
     }));
     const materiais = (os.materiais || []).map((m) => ({
         codigo: m.codigo || "", descricao: m.descricao || "", un: m.un || "",
-        qtd: toNum(m.qtd), preco: toNum(m.preco), total: totalMaterial(m)
+        qtd: toNumBR(m.qtd), preco: toNumBR(m.preco), total: totalMaterial(m)
     }));
     const d = os.decisao || {};
     return {
@@ -35,10 +35,10 @@ export function montarBook(os) {
         resumo: {
             postes: postes.length, distanciaTotal: v.rota.total, gpsMedio: v.rota.gpsMedio,
             pendencias: v.pendencias, materiais: materiais.length, valorMateriais: valorTotalMateriais(os.materiais || []),
-            status: d.status || "EM CONFERÊNCIA", supervisor: d.supervisor || ""
+            status: os.cancelada ? "CANCELADA" : d.status || "EM CONFERÊNCIA", supervisor: d.supervisor || ""
         },
         postes, materiais, validacao: { obrigatorios: v.obrigatorios, alertas: v.alertas },
-        decisao: { status: d.status || "EM CONFERÊNCIA", pendencias: d.pendencias || "", justificativa: d.justificativa || "",
+        decisao: { status: os.cancelada ? "CANCELADA" : d.status || "EM CONFERÊNCIA", pendencias: d.pendencias || "", justificativa: d.justificativa || "",
                    supervisor: d.supervisor || "", re: d.re || "", data: d.data || "", validacao: d.validacao || "" },
         rotaInfo: { inicio: postes[0] || null, fim: postes[postes.length - 1] || null }
     };

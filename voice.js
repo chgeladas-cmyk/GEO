@@ -13,15 +13,20 @@ function normalize(str) {
         // Converte número falado por extenso (0-9) em dígito, para capturar códigos como "dois ponto treze"
         const numWords = {
             'zero':'0','um':'1','uma':'1','dois':'2','duas':'2','tres':'3','três':'3',
-            'quatro':'4','cinco':'5','seis':'6','sete':'7','oito':'8','nove':'9','dez':'10'
+            'quatro':'4','cinco':'5','seis':'6','sete':'7','oito':'8','nove':'9','dez':'10',
+            'onze':'11','doze':'12','treze':'13','quatorze':'14','catorze':'14','quinze':'15','dezesseis':'16',
+            'dezessete':'17','dezoito':'18','dezenove':'19','vinte':'20','trinta':'30','quarenta':'40',
+            'cinquenta':'50','sessenta':'60','setenta':'70','oitenta':'80','noventa':'90'
         };
 
         function spokenToCode(text) {
-            let t = normalize(text);
+            // "2.16" / "2,16" viram "2 ponto 16" antes de normalize() apagar a pontuação
+            let t = normalize(text.replace(/(\d)\s*[.,]\s*(\d)/g, '$1 ponto $2'));
             // separa "ponto"/"virgula" como separador decimal
             t = t.replace(/\b(ponto|virgula)\b/g, '.');
             // troca números por extenso por dígitos
             t = t.split(' ').map(w => numWords[w] !== undefined ? numWords[w] : w).join(' ');
+            t = t.replace(/\b([2-9]0) e ([1-9])\b/g, (m, d, u) => String(Number(d) + Number(u)));
             // remove espaços ao redor do ponto: "2 . 13" -> "2.13"
             t = t.replace(/\s*\.\s*/g, '.');
             return t.trim();
@@ -33,11 +38,13 @@ function normalize(str) {
             const match = code.match(/(\d{1,2}\.\d{1,2})/);
             if (!match) return false;
             const codeStr = match[1];
-            const idx = state.dataStore.activities.findIndex(item => item.startsWith(codeStr));
+            const idx = state.dataStore.activities.findIndex(item => item.startsWith(codeStr) && !/\d/.test(item[codeStr.length] || ''));
             if (idx >= 0) {
                 const cb = document.getElementById(`activity-${idx}`);
                 if (cb) {
                     cb.checked = !cb.checked;
+                    document.getElementById(`detail-wrap-${cb.id}`)?.classList.toggle('hidden', !cb.checked);
+                    cb.dispatchEvent(new Event('input', { bubbles: true }));
                     toast((cb.checked ? '✅ ' : '⬜ ') + state.dataStore.activities[idx]);
                     return true;
                 }
@@ -59,6 +66,8 @@ function normalize(str) {
                 const cb = document.getElementById(`activity-${best}`);
                 if (cb) {
                     cb.checked = !cb.checked;
+                    document.getElementById(`detail-wrap-${cb.id}`)?.classList.toggle('hidden', !cb.checked);
+                    cb.dispatchEvent(new Event('input', { bubbles: true }));
                     toast((cb.checked ? '✅ ' : '⬜ ') + state.dataStore.activities[best]);
                     return true;
                 }
@@ -120,7 +129,7 @@ function normalize(str) {
                             const el = document.getElementById(f.id);
                             if (el) {
                                 el.value = value;
-                                el.dispatchEvent(new Event('input'));
+                                el.dispatchEvent(new Event('input', { bubbles: true }));
                                 toast(`📝 ${fieldLabels[f.id]}: ${value}`);
                                 return true;
                             }
@@ -133,6 +142,8 @@ function normalize(str) {
 
         function processVoiceCommand(transcript) {
             // Se há um campo tocado/ativo, preenche ele diretamente com o texto falado (sempre prioridade)
+            // Um código de atividade dito sozinho marca a atividade, mesmo com um campo selecionado
+            if (/^\d{1,2}\.\d{1,2}$/.test(spokenToCode(transcript)) && tryCheckActivityByCode(transcript)) return;
             if (state.activeField) {
                 let value;
                 if (state.activeField.id === 'field-id') {
@@ -159,7 +170,7 @@ function normalize(str) {
                 } else {
                     state.activeField.value = value;
                 }
-                state.activeField.dispatchEvent(new Event('input'));
+                state.activeField.dispatchEvent(new Event('input', { bubbles: true }));
                 toast(`📝 ${fieldLabels[state.activeField.id] || state.activeField.id}: ${state.activeField.value}`);
                 return;
             }

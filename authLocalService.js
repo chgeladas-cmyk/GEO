@@ -1,6 +1,7 @@
 const STORAGE_USERS = "geo_auth_users_v1";
 const STORAGE_SESSION = "geo_auth_session_v1";
 const STORAGE_VERSION = "geo_auth_version_v1";
+const ADMIN_FABRICA = "4e8400615009fcddc7f646c80170b24a475b3b85dfeb04cb27654b458d44c4fe"; // precisa ser trocada
 const VERSION = 4; // v4: usr_tecnico agora é conta "shared" (universal de primeiro acesso)
 
 const PROFILE_PERMISSIONS = Object.freeze({
@@ -126,6 +127,11 @@ export async function authenticate(username, password) {
     const passwordHash = await hashPassword(password);
     if (passwordHash !== user.passwordHash) return { ok: false, reason: "Usuário ou senha inválidos." };
 
+    if (passwordHash === ADMIN_FABRICA && !user.needsPasswordReset) {
+        user.needsPasswordReset = true;
+        saveUsers(users);
+    }
+
     setSession(user);
     return { ok: true, user: getSession() };
 }
@@ -150,7 +156,7 @@ export function getCurrentUser() {
         profile: user.profile,
         permissions: user.permissions,
         shared: user.shared,
-        needsPasswordReset: user.needsPasswordReset
+        needsPasswordReset: user.needsPasswordReset || user.passwordHash === ADMIN_FABRICA
     };
 }
 
@@ -326,7 +332,9 @@ export async function setOwnPassword(password) {
     const index = users.findIndex(u => u.id === current.id);
     if (index < 0) throw new Error("Usuário não encontrado.");
 
-    users[index].passwordHash = await hashPassword(password);
+    const novoHash = await hashPassword(password);
+    if (novoHash === users[index].passwordHash) throw new Error("Escolha uma senha diferente da atual.");
+    users[index].passwordHash = novoHash;
     users[index].needsPasswordReset = false;
     users[index].updatedAt = new Date().toISOString();
     saveUsers(users);

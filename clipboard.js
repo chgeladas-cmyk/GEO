@@ -28,6 +28,9 @@ function buildText() {
 
             if(selectedMats.length > 0) text += `📦 *MATERIAIS:*\n${selectedMats.join('\n')}`;
 
+            const obs = document.getElementById('field-obs-materiais').value.trim();
+            if (obs) text += `${selectedMats.length > 0 ? '\n\n' : ''}📝 *OBSERVAÇÕES:* ${obs}`;
+
             return text;
 }
 

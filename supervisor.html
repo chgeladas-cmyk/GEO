@@ -57,7 +57,10 @@
             <div class="flex flex-wrap gap-2 mt-3">
                 <button data-act="new-rdo" class="bg-blue-600 text-white px-3 py-2 rounded text-sm font-bold">➕ Nova O.S. a partir do RDO atual</button>
                 <button data-act="new-blank" class="bg-blue-50 text-blue-700 border border-blue-200 px-3 py-2 rounded text-sm font-bold">➕ O.S. em branco</button>
-                <button data-act="del-os" class="bg-red-50 text-red-700 border border-red-200 px-3 py-2 rounded text-sm font-bold">🗑 Excluir O.S.</button>
+                <button data-act="del-os" class="bg-red-50 text-red-700 border border-red-200 px-3 py-2 rounded text-sm font-bold">🚫 Cancelar O.S.</button>
+                <button data-act="backup" class="bg-gray-100 text-gray-700 border px-3 py-2 rounded text-sm font-bold">💾 Salvar backup</button>
+                <button data-act="restaurar" class="bg-gray-100 text-gray-700 border px-3 py-2 rounded text-sm font-bold">📂 Restaurar backup</button>
+                <input type="file" id="backup-file" accept=".json,application/json" style="display:none">
             </div>
             <p class="text-xs text-gray-400 mt-2">Os dados ficam gravados neste aparelho (localStorage). Não há sincronização com outros dispositivos.</p>
         </div>

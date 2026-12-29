@@ -35,6 +35,9 @@ export async function exportAndShareExcel() {
                 baseInfo.push([cb.getAttribute('data-name'), qty]);
             });
 
+            const obs = document.getElementById('field-obs-materiais').value.trim();
+            if (obs) baseInfo.push([""], ["OBSERVAÇÕES DE MATERIAIS", obs]);
+
             const ws = XLSX.utils.aoa_to_sheet(baseInfo);
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, "CARIMBO");

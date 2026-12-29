@@ -60,10 +60,11 @@
 import { initAuthUI } from "./auth-guard.js";
 import { getUsers, createUser, updateUser, setUserPassword, resetUserPassword, getProfilePermissions } from "./authLocalService.js";
 import { state } from "./state.js";
-import { saveData } from "./storage.js";
+import { saveData, initStorage } from "./storage.js";
 
 const me = initAuthUI({ permission: "usuarios" });
 if (!me) throw new Error("Acesso negado");
+initStorage();
 
 const permissions = [
  ["atividades","Atividades"],["materiais","Materiais"],["ordens","Ordens"],

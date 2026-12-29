@@ -1,5 +1,6 @@
 import { state } from "./state.js";
 import { saveData } from "./storage.js";
+import { saveDraftFromForm } from "./draft.js";
 import { hasPermission } from "./authLocalService.js";
 
 const toast = (msg) => window.GEO?.showToast?.(msg);
@@ -20,6 +21,7 @@ function renderList(type) {
             const cssClass = `${type}-checkbox`;
             const details = state.dataStore.activityDetails || {};
             
+            const podeExcluir = hasPermission("configuracoes");
             container.innerHTML = '';
             list.forEach((item, index) => {
                 const div = document.createElement('div');
@@ -36,7 +38,7 @@ function renderList(type) {
                 }
 
                 innerHTML += `
-                        <button data-action="remove-item" data-type="${type}" data-index="${index}" class="delete-btn no-screenshot text-red-500 hover:text-red-700 p-1 rounded-full hover:bg-red-50" title="Excluir">
+                        <button data-action="remove-item" data-type="${type}" data-index="${index}" class="delete-btn no-screenshot ${podeExcluir ? '' : 'hidden'} text-red-500 hover:text-red-700 p-1 rounded-full hover:bg-red-50" title="Excluir">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                         </button>
                     </div>
@@ -87,6 +89,23 @@ function renderList(type) {
             });
         }
 
+        // Redesenha a lista sem perder o que já estava marcado.
+        function redesenharMantendoMarcas(type) {
+            const marcados = new Map();
+            document.querySelectorAll(`.${type}-checkbox:checked`).forEach(cb => {
+                marcados.set(cb.dataset.name, document.getElementById(`qty-${cb.id}`)?.value || '');
+            });
+            renderList(type);
+            document.querySelectorAll(`.${type}-checkbox`).forEach(cb => {
+                if (!marcados.has(cb.dataset.name)) return;
+                cb.checked = true;
+                const qtd = document.getElementById(`qty-${cb.id}`);
+                if (qtd) qtd.value = marcados.get(cb.dataset.name);
+                document.getElementById(`detail-wrap-${cb.id}`)?.classList.remove('hidden');
+            });
+            saveDraftFromForm();
+        }
+
         function addItem(type) {
             if (!hasPermission("configuracoes")) {
                 toast("Apenas administradores podem adicionar novos itens.");
@@ -100,7 +119,7 @@ function renderList(type) {
                     state.dataStore[key].push(val);
                     saveData();
                     input.value = '';
-                    renderList(type);
+                    redesenharMantendoMarcas(type);
                     toast("Adicionado!");
                 }
             }
@@ -109,10 +128,11 @@ function renderList(type) {
         function removeItem(type, index) {
             const key = type === 'activity' ? 'activities' : type === 'service' ? 'services' : 'materials';
             const nome = state.dataStore[key][index];
+            if (!hasPermission("configuracoes")) return;
             if (!confirm(`Excluir "${nome}" da lista? Essa ação não pode ser desfeita.`)) return;
             state.dataStore[key].splice(index, 1);
             saveData();
-            renderList(type);
+            redesenharMantendoMarcas(type);
         }
 
         // ========== MAIS USADOS - SELEÇÃO RÁPIDA ==========
@@ -212,7 +232,7 @@ function renderList(type) {
             if (!state.dataStore.materials.includes(mat)) {
                 state.dataStore.materials.push(mat);
                 saveData();
-                renderList('material');
+                redesenharMantendoMarcas('material');
                 toast('Material adicionado!');
             }
         }
@@ -227,6 +247,7 @@ function renderList(type) {
                     found = true;
                     const qtyEl = document.getElementById(`qty-material-${cb.id.replace('material-', '')}`);
                     if (qtyEl && !qtyEl.value) qtyEl.value = '1';
+                    saveDraftFromForm();
                 }
             });
             if (found) {
