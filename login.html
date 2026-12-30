@@ -29,6 +29,7 @@
     </form>
     <p class="text-xs text-gray-400 text-center mt-6" id="modo-acesso">Acesso local neste dispositivo.</p>
     <p class="text-center mt-2"><button id="forgot-password" type="button" class="text-xs text-blue-600 underline">Esqueci minha senha</button></p>
+    <p class="text-center mt-4"><button id="trocar-modo" type="button" class="text-xs text-gray-500 border rounded px-3 py-2">Testar login pelo servidor</button></p>
   </section>
 </main>
 <script src="./usuarios.js"></script>
@@ -44,6 +45,14 @@ if (noServidor) {
   document.getElementById("modo-acesso").textContent = "Acesso pelo servidor.";
 }
 if (getCurrentUser()) location.replace("./index.html");
+
+const botaoModo = document.getElementById("trocar-modo");
+if (noServidor) botaoModo.textContent = "Voltar ao login do aparelho";
+botaoModo.addEventListener("click", () => {
+  if (noServidor) localStorage.removeItem("geo_servidor_teste");
+  else localStorage.setItem("geo_servidor_teste", "1");
+  location.replace("./login.html");
+});
 
 const form = document.getElementById("login-form");
 const error = document.getElementById("login-error");

@@ -1,4 +1,4 @@
-const CACHE_VERSION = "geo-v24-login-servidor";
+const CACHE_VERSION = "geo-v25-botao-servidor";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -46,7 +46,7 @@ const LIBS = [
 self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(STATIC_CACHE)
-      .then(cache => cache.addAll(APP_SHELL)
+      .then(cache => cache.addAll(APP_SHELL.map(u => new Request(u, { cache: "reload" })))
         // Modelo do Book é opcional: se faltar, o resto instala mesmo assim.
         .then(() => cache.add("./BOOK_SUPERVISOR_CH_TELECOM.xlsx").catch(() => {}))
         // Uma biblioteca que falhe não impede a instalação.
