@@ -1,4 +1,4 @@
-const CACHE_VERSION = "geo-v23-login-servidor";
+const CACHE_VERSION = "geo-v24-login-servidor";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
