@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function admin() {
+      return request.auth != null
+        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.perfil == 'ADMIN'
+        && get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.ativo == true;
+    }
+
+    function valido() {
+      return request.resource.data.keys().hasOnly(['nome', 'email', 'perfil', 'permissoes', 'ativo'])
+        && request.resource.data.perfil in ['ADMIN', 'SUPERVISOR', 'TECNICO']
+        && request.resource.data.ativo is bool
+        && request.resource.data.nome is string;
+    }
+
+    match /usuarios/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || admin());
+      allow list: if admin();
+      allow create: if admin() && valido();
+      // O ADMIN não rebaixa nem bloqueia a si mesmo, para não ficar sem administrador.
+      allow update: if admin() && valido() && (uid != request.auth.uid
+        || (request.resource.data.perfil == 'ADMIN' && request.resource.data.ativo == true));
+      allow delete: if false;
+    }
+
+    // O.S. e RDOs ainda não vão para o servidor: tudo o mais fica fechado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

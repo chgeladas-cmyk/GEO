@@ -1,6 +1,15 @@
-import { requireAuth, getCurrentUser, logout, hasPermission } from "./authLocalService.js";
+import { requireAuth, getCurrentUser, logout, hasPermission, getProfilePermissions } from "./authLocalService.js";
+import { modoServidor } from "./firebase-config.js";
+import { validarSessao } from "./servidorAuth.js";
 
 export function initAuthUI({ permission = null } = {}) {
+    // O perfil guardado no aparelho é conferido no servidor a cada abertura.
+    if (modoServidor() && getCurrentUser()) {
+        validarSessao(getProfilePermissions).then(estado => {
+            if (estado === "mudou") location.reload();
+            if (estado === "encerrada") location.replace("./login.html");
+        });
+    }
     const user = requireAuth({ permission });
     if (!user) return null;
     // Troca de senha pendente: só a tela principal (onde fica o formulário).
@@ -21,8 +30,7 @@ export function initAuthUI({ permission = null } = {}) {
 
     document.querySelectorAll("[data-action='logout']").forEach(btn => {
         btn.addEventListener("click", () => {
-            logout();
-            location.replace("./login.html");
+            Promise.resolve(logout()).finally(() => location.replace("./login.html"));
         });
     });
 

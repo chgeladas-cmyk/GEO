@@ -1,3 +1,7 @@
+import { modoServidor } from "./firebase-config.js";
+import * as servidor from "./servidorAuth.js";
+
+let usuariosServidor = []; // carregados por carregarUsuarios()
 const STORAGE_USERS = "geo_auth_users_v1";
 const STORAGE_SESSION = "geo_auth_session_v1";
 const STORAGE_VERSION = "geo_auth_version_v1";
@@ -59,6 +63,7 @@ function ensureInitialized() {
 }
 
 function getUsers() {
+    if (modoServidor()) return usuariosServidor;
     ensureInitialized();
     return read(STORAGE_USERS, []).map(normalizeUser);
 }
@@ -118,6 +123,7 @@ async function hashPassword(password) {
 }
 
 export async function authenticate(username, password) {
+    if (modoServidor()) return servidor.entrar(normalizeUsername(username), password, getProfilePermissions);
     ensureInitialized();
     const normalized = normalizeUsername(username);
     const users = getUsers();
@@ -136,11 +142,18 @@ export async function authenticate(username, password) {
     return { ok: true, user: getSession() };
 }
 
+export async function carregarUsuarios() {
+    if (modoServidor()) usuariosServidor = await servidor.listar(getProfilePermissions);
+    return getUsers();
+}
+
 export function logout() {
+    if (modoServidor()) return servidor.sair();
     localStorage.removeItem(STORAGE_SESSION);
 }
 
 export function getCurrentUser() {
+    if (modoServidor()) return servidor.sessaoLocal();
     ensureInitialized();
     const session = getSession();
     if (!session) return null;
@@ -186,6 +199,7 @@ export function getProfilePermissions(profile) {
 export async function createUser({ username, name, password, profile = "TECNICO", active = true, permissions = null }) {
     const current = getCurrentUser();
     if (!current || current.profile !== "ADMIN") throw new Error("Apenas ADMIN pode criar usuários.");
+    if (modoServidor()) return servidor.criar({ username: normalizeUsername(username), name: String(name ?? "").trim(), profile, active, permissions: permissions ?? getProfilePermissions(profile) });
 
     const normalized = normalizeUsername(username);
     if (!normalized || String(password ?? "").length < 4) throw new Error("Usuário e senha são obrigatórios. A senha deve ter pelo menos 4 caracteres.");
@@ -249,6 +263,12 @@ export async function claimPersonalAccount({ username, name, password }) {
 export function updateUser(id, changes = {}) {
     const current = getCurrentUser();
     if (!current || current.profile !== "ADMIN") throw new Error("Apenas ADMIN pode alterar usuários.");
+    if (modoServidor()) {
+        const antigo = usuariosServidor.find(u => u.id === id);
+        if (!antigo) throw new Error("Usuário não encontrado.");
+        // O e-mail é a identidade da conta e não muda por aqui.
+        return servidor.atualizar(id, { ...antigo, ...changes, username: antigo.username });
+    }
 
     const users = getUsers();
     const index = users.findIndex(u => u.id === id);
@@ -307,6 +327,7 @@ export async function setUserPassword(id, password) {
 export async function resetUserPassword(id) {
     const current = getCurrentUser();
     if (!current || current.profile !== "ADMIN") throw new Error("Apenas ADMIN pode resetar senha.");
+    if (modoServidor()) return servidor.enviarSenha(usuariosServidor.find(u => u.id === id)?.username);
 
     const users = getUsers();
     const index = users.findIndex(u => u.id === id);

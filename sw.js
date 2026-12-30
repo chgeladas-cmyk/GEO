@@ -1,4 +1,4 @@
-const CACHE_VERSION = "geo-v22-indexeddb";
+const CACHE_VERSION = "geo-v23-login-servidor";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -13,6 +13,8 @@ const APP_SHELL = [
   "./state.js",
   "./storage.js",
   "./db.js",
+  "./firebase-config.js",
+  "./servidorAuth.js",
   "./ui.js",
   "./geolocation.js",
   "./voice.js",
@@ -48,7 +50,9 @@ self.addEventListener("install", event => {
         // Modelo do Book é opcional: se faltar, o resto instala mesmo assim.
         .then(() => cache.add("./BOOK_SUPERVISOR_CH_TELECOM.xlsx").catch(() => {}))
         // Uma biblioteca que falhe não impede a instalação.
-        .then(() => Promise.all(LIBS.map(u => fetch(u, { mode: "no-cors" }).then(r => cache.put(u, r)).catch(() => {})))))
+        .then(() => Promise.all(LIBS.map(u => fetch(u, { mode: "no-cors" }).then(r => cache.put(u, r)).catch(() => {}))))
+        // Módulos do Firebase precisam de CORS para serem importados depois, sem internet.
+        .then(() => Promise.all(["app", "auth", "firestore"].map(m => cache.add(`https://www.gstatic.com/firebasejs/13.5.1/firebase-${m}.js`).catch(() => {})))))
       .then(() => self.skipWaiting())
   );
 });
@@ -71,6 +75,8 @@ self.addEventListener("fetch", event => {
 
   const url = new URL(request.url);
   const sameOrigin = url.origin === self.location.origin;
+  // Chamadas do Firebase vão direto à rede: nunca são guardadas em cache.
+  if (url.hostname.endsWith(".googleapis.com")) return;
 
   // Navegação: tenta rede para receber atualizações; em caso de falha usa o app salvo.
   if (request.mode === "navigate") {

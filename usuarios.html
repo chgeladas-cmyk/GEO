@@ -58,7 +58,8 @@
 <script src="./usuarios.js"></script>
 <script type="module">
 import { initAuthUI } from "./auth-guard.js";
-import { getUsers, createUser, updateUser, setUserPassword, resetUserPassword, getProfilePermissions } from "./authLocalService.js";
+import { modoServidor } from "./firebase-config.js";
+import { carregarUsuarios, getUsers, createUser, updateUser, setUserPassword, resetUserPassword, getProfilePermissions } from "./authLocalService.js";
 import { state } from "./state.js";
 import { saveData, initStorage } from "./storage.js";
 
@@ -73,6 +74,16 @@ const permissions = [
 const $ = id => document.getElementById(id);
 const modal = $("modal"), form = $("user-form"), error = $("form-error");
 let editing = null;
+const noServidor = modoServidor();
+if (noServidor) {
+  $("f-password").parentElement.classList.add("hidden");
+  $("f-username").type = "email";
+  $("f-username").previousElementSibling.textContent = "E-MAIL";
+}
+// No servidor a lista vem pela rede; no modo local, do aparelho.
+function atualizarTela() {
+  carregarUsuarios().then(render).catch(e => alert("Não foi possível carregar os usuários: " + e.message));
+}
 
 $("current-admin").textContent = `Logado como ${me.name || me.username}`;
 function renderPermissions(selected=[]) {
@@ -97,12 +108,12 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
 }
 function openNew() {
-  editing = null; form.reset(); $("user-id").value=""; $("f-active").checked=true;
+  editing = null; form.reset(); $("f-username").readOnly=false; $("user-id").value=""; $("f-active").checked=true; $("f-profile").value="TECNICO";
   $("modal-title").textContent="Novo usuário"; $("password-hint").textContent="(obrigatória, mínimo 4 caracteres)";
   renderPermissions(getProfilePermissions("TECNICO")); modal.classList.remove("hidden"); modal.classList.add("flex");
 }
 function openEdit(user) {
-  editing = user; $("user-id").value=user.id; $("f-username").value=user.username; $("f-name").value=user.name;
+  editing = user; $("user-id").value=user.id; $("f-username").value=user.username; $("f-username").readOnly=noServidor; $("f-name").value=user.name;
   $("f-profile").value=user.profile; $("f-password").value=""; $("f-active").checked=user.active;
   $("modal-title").textContent="Editar usuário"; $("password-hint").textContent="(deixe vazia para manter)";
   renderPermissions(user.permissions); modal.classList.remove("hidden"); modal.classList.add("flex");
@@ -121,7 +132,7 @@ form.onsubmit=async e=>{
    } else {
      await createUser({...data,password:$("f-password").value});
    }
-   close(); render();
+   close(); atualizarTela();
  } catch(err){ error.textContent=err.message || "Erro ao salvar."; error.classList.remove("hidden"); }
 };
 document.addEventListener("click", e=>{
@@ -129,6 +140,10 @@ document.addEventListener("click", e=>{
  if(edit){ const u=getUsers().find(x=>x.id===edit.dataset.id); if(u) openEdit(u); }
  if(reset){
    const u=getUsers().find(x=>x.id===reset.dataset.id); if(!u) return;
+   if(noServidor){
+     if(confirm(`Enviar e-mail para ${u.username} definir uma nova senha?`)) resetUserPassword(u.id).then(()=>alert("E-mail enviado.")).catch(err=>alert(err.message));
+     return;
+   }
    if(!confirm(`Resetar a senha de ${u.username} para o padrão (1234)? Ele(a) vai precisar definir uma senha própria no próximo acesso.`)) return;
    resetUserPassword(u.id).then(()=>{ render(); alert("Senha resetada para 1234. Avise o usuário — ele vai definir a senha nova ao entrar."); }).catch(err=>alert(err.message));
  }
@@ -188,7 +203,7 @@ $("import-listas-file").onchange = (e) => {
   e.target.value = "";
 };
 
-render();
+atualizarTela();
 </script>
 </body>
 </html>

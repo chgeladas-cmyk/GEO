@@ -27,13 +27,22 @@
       <button id="login-button" class="w-full bg-blue-600 text-white font-bold py-3 rounded-lg hover:bg-blue-700">ENTRAR</button>
       <p id="login-error" class="hidden text-sm text-red-600 bg-red-50 border border-red-200 rounded p-3"></p>
     </form>
-    <p class="text-xs text-gray-400 text-center mt-6">Acesso local neste dispositivo.</p>
+    <p class="text-xs text-gray-400 text-center mt-6" id="modo-acesso">Acesso local neste dispositivo.</p>
     <p class="text-center mt-2"><button id="forgot-password" type="button" class="text-xs text-blue-600 underline">Esqueci minha senha</button></p>
   </section>
 </main>
 <script src="./usuarios.js"></script>
 <script type="module">
 import { authenticate, getCurrentUser, resetLocalAuthToDefault } from "./authLocalService.js";
+import { modoServidor } from "./firebase-config.js";
+import { enviarSenha } from "./servidorAuth.js";
+const noServidor = modoServidor();
+if (noServidor) {
+  const campo = document.getElementById("username");
+  campo.type = "email"; campo.autocomplete = "email";
+  campo.previousElementSibling.textContent = "E-MAIL";
+  document.getElementById("modo-acesso").textContent = "Acesso pelo servidor.";
+}
 if (getCurrentUser()) location.replace("./index.html");
 
 const form = document.getElementById("login-form");
@@ -41,6 +50,12 @@ const error = document.getElementById("login-error");
 const button = document.getElementById("login-button");
 
 document.getElementById("forgot-password").addEventListener("click", () => {
+  if (noServidor) {
+    const email = document.getElementById("username").value.trim();
+    if (!email) return alert("Preencha o e-mail e toque de novo em \"Esqueci minha senha\".");
+    enviarSenha(email).then(() => alert("Se houver conta com este e-mail, você receberá o link para definir a senha.")).catch(e => alert(e.message));
+    return;
+  }
   const ok = confirm(
     "Isso vai apagar os usuários criados NESTE APARELHO e voltar o acesso para o padrão de fábrica. " +
     "Os dados de atividades, materiais e rascunhos não são afetados. Continuar?"
